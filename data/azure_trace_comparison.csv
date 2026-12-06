@@ -1,0 +1,16 @@
+model,strategy,mae_ms,p95_pinball,sla_precision,sla_recall,retrains,avg_delay_s,false_alarms
+LinearRegression,Static,316.09,21.88,0.69,1.0,0,,0
+LinearRegression,Periodic,105.79,51.09,0.62,0.56,18,,0
+LinearRegression,Adaptive (ADWIN),280.65,82.36,0.89,0.89,1,290.0,0
+LinearRegression,Adaptive (PageHinkley),147.72,41.5,0.77,0.64,21,40.0,19
+LinearRegression,Adaptive (KSWIN),136.33,62.45,0.7,0.39,2,130.0,0
+RandomForest,Static,107.77,98.67,0.0,0.0,0,,0
+RandomForest,Periodic,38.53,17.36,0.79,0.92,18,,0
+RandomForest,Adaptive (ADWIN),130.33,75.39,0.25,0.22,2,250.0,0
+RandomForest,Adaptive (PageHinkley),36.47,16.5,0.79,0.86,17,20.0,15
+RandomForest,Adaptive (KSWIN),32.49,13.45,0.89,0.92,3,25.0,1
+XGBoost,Static,102.59,92.53,0.0,0.0,0,,0
+XGBoost,Periodic,50.1,13.75,0.79,0.92,18,,0
+XGBoost,Adaptive (ADWIN),133.95,71.57,0.25,0.22,2,250.0,0
+XGBoost,Adaptive (PageHinkley),47.51,14.1,0.8,0.92,18,25.0,16
+XGBoost,Adaptive (KSWIN),68.17,15.25,0.78,0.89,3,30.0,1
