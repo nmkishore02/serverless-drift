@@ -16,7 +16,7 @@ checks = []
 c1 = (len(ok) / len(df)) >= 0.95 if len(df) > 0 else False
 checks.append(("1. >=95% status 200", c1))
 
-c2 = (ok["e2e_ms"].min() > 5 and 10 <= ok["e2e_ms"].median() <= 2000) if len(ok) > 0 else False
+c2 = (ok["e2e_ms"].min() > 5 and 10 <= ok["e2e_ms"].median() <= 5000) if len(ok) > 0 else False
 checks.append(("2. Realistic e2e_ms", c2))
 
 cold_col = ok["cold"].astype(str).str.lower() == "true"

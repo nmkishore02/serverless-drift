@@ -1,0 +1,110 @@
+[
+  {
+    "phase": "ramp_start",
+    "rate_rps": 2.4,
+    "start_ts": 1796663608.4062665,
+    "end_ts": 1796663909.3020866
+  },
+  {
+    "phase": "ramp_step_1",
+    "rate_rps": 2.8,
+    "start_ts": 1796663909.3024948,
+    "end_ts": 1796663939.9053512
+  },
+  {
+    "phase": "ramp_step_2",
+    "rate_rps": 3.2,
+    "start_ts": 1796663939.906349,
+    "end_ts": 1796663970.2745142
+  },
+  {
+    "phase": "ramp_step_3",
+    "rate_rps": 3.6,
+    "start_ts": 1796663970.2746625,
+    "end_ts": 1796664000.663341
+  },
+  {
+    "phase": "ramp_step_4",
+    "rate_rps": 4.0,
+    "start_ts": 1796664000.6634262,
+    "end_ts": 1796664030.9465625
+  },
+  {
+    "phase": "ramp_step_5",
+    "rate_rps": 4.4,
+    "start_ts": 1796664030.9466794,
+    "end_ts": 1796664061.1784828
+  },
+  {
+    "phase": "ramp_step_6",
+    "rate_rps": 4.8,
+    "start_ts": 1796664061.178901,
+    "end_ts": 1796664091.2785969
+  },
+  {
+    "phase": "ramp_step_7",
+    "rate_rps": 5.2,
+    "start_ts": 1796664091.2788832,
+    "end_ts": 1796664121.3726513
+  },
+  {
+    "phase": "ramp_step_8",
+    "rate_rps": 5.6,
+    "start_ts": 1796664121.3726585,
+    "end_ts": 1796664151.434047
+  },
+  {
+    "phase": "ramp_step_9",
+    "rate_rps": 6.0,
+    "start_ts": 1796664151.434055,
+    "end_ts": 1796664181.4997919
+  },
+  {
+    "phase": "ramp_step_10",
+    "rate_rps": 6.4,
+    "start_ts": 1796664181.4998033,
+    "end_ts": 1796664211.5996692
+  },
+  {
+    "phase": "ramp_step_11",
+    "rate_rps": 6.8,
+    "start_ts": 1796664211.5996814,
+    "end_ts": 1796664241.8859699
+  },
+  {
+    "phase": "ramp_step_12",
+    "rate_rps": 7.2,
+    "start_ts": 1796664241.8862896,
+    "end_ts": 1796664272.0404515
+  },
+  {
+    "phase": "ramp_step_13",
+    "rate_rps": 7.6,
+    "start_ts": 1796664272.0404587,
+    "end_ts": 1796664302.1157973
+  },
+  {
+    "phase": "ramp_step_14",
+    "rate_rps": 8.0,
+    "start_ts": 1796664302.1158035,
+    "end_ts": 1796664332.272088
+  },
+  {
+    "phase": "ramp_step_15",
+    "rate_rps": 8.4,
+    "start_ts": 1796664332.272099,
+    "end_ts": 1796664362.7134354
+  },
+  {
+    "phase": "ramp_step_16",
+    "rate_rps": 8.8,
+    "start_ts": 1796664362.7134435,
+    "end_ts": 1796664392.773718
+  },
+  {
+    "phase": "ramp_peak",
+    "rate_rps": 8.8,
+    "start_ts": 1796664392.7739196,
+    "end_ts": 1796664512.8678885
+  }
+]

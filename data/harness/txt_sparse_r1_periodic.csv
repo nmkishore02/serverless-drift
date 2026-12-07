@@ -1,0 +1,6 @@
+run_id,strategy,t,window_start_ts,y_true,y_pred,retrained,drift_signal,phase
+txt_sparse_r1,periodic,5,1796666222.3614442,62.98749999999995,1246.626953125,False,False,active_4
+txt_sparse_r1,periodic,6,1796666422.3614442,1415.55,748.7971801757812,False,False,silence_5
+txt_sparse_r1,periodic,7,1796666432.3614442,41.760000000000005,36.062191009521484,False,False,active_5
+txt_sparse_r1,periodic,8,1796666632.3614442,1331.9634999999998,1012.4666137695312,False,False,silence_6
+txt_sparse_r1,periodic,9,1796666642.3614442,76.80949999999993,1246.626953125,False,False,active_6
