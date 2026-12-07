@@ -1,0 +1,95 @@
+{
+  "name": "ramp",
+  "phases": [
+    {
+      "name": "ramp_start",
+      "duration_s": 300,
+      "rate_rps": 2.4
+    },
+    {
+      "name": "ramp_step_1",
+      "duration_s": 30,
+      "rate_rps": 2.8
+    },
+    {
+      "name": "ramp_step_2",
+      "duration_s": 30,
+      "rate_rps": 3.2
+    },
+    {
+      "name": "ramp_step_3",
+      "duration_s": 30,
+      "rate_rps": 3.6
+    },
+    {
+      "name": "ramp_step_4",
+      "duration_s": 30,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "ramp_step_5",
+      "duration_s": 30,
+      "rate_rps": 4.4
+    },
+    {
+      "name": "ramp_step_6",
+      "duration_s": 30,
+      "rate_rps": 4.8
+    },
+    {
+      "name": "ramp_step_7",
+      "duration_s": 30,
+      "rate_rps": 5.2
+    },
+    {
+      "name": "ramp_step_8",
+      "duration_s": 30,
+      "rate_rps": 5.6
+    },
+    {
+      "name": "ramp_step_9",
+      "duration_s": 30,
+      "rate_rps": 6.0
+    },
+    {
+      "name": "ramp_step_10",
+      "duration_s": 30,
+      "rate_rps": 6.4
+    },
+    {
+      "name": "ramp_step_11",
+      "duration_s": 30,
+      "rate_rps": 6.8
+    },
+    {
+      "name": "ramp_step_12",
+      "duration_s": 30,
+      "rate_rps": 7.2
+    },
+    {
+      "name": "ramp_step_13",
+      "duration_s": 30,
+      "rate_rps": 7.6
+    },
+    {
+      "name": "ramp_step_14",
+      "duration_s": 30,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "ramp_step_15",
+      "duration_s": 30,
+      "rate_rps": 8.4
+    },
+    {
+      "name": "ramp_step_16",
+      "duration_s": 30,
+      "rate_rps": 8.8
+    },
+    {
+      "name": "ramp_peak",
+      "duration_s": 120,
+      "rate_rps": 8.8
+    }
+  ]
+}

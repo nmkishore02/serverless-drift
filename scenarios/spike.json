@@ -1,0 +1,30 @@
+{
+  "name": "spike",
+  "phases": [
+    {
+      "name": "base_1",
+      "duration_s": 400,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "spike_1",
+      "duration_s": 120,
+      "rate_rps": 9.6
+    },
+    {
+      "name": "base_2",
+      "duration_s": 400,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "spike_2",
+      "duration_s": 120,
+      "rate_rps": 9.6
+    },
+    {
+      "name": "base_3",
+      "duration_s": 400,
+      "rate_rps": 4.0
+    }
+  ]
+}

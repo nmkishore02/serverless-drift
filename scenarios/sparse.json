@@ -1,0 +1,65 @@
+{
+  "name": "sparse",
+  "phases": [
+    {
+      "name": "silence_1",
+      "duration_s": 150,
+      "rate_rps": 0
+    },
+    {
+      "name": "active_1",
+      "duration_s": 60,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "silence_2",
+      "duration_s": 150,
+      "rate_rps": 0
+    },
+    {
+      "name": "active_2",
+      "duration_s": 60,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "silence_3",
+      "duration_s": 150,
+      "rate_rps": 0
+    },
+    {
+      "name": "active_3",
+      "duration_s": 60,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "silence_4",
+      "duration_s": 150,
+      "rate_rps": 0
+    },
+    {
+      "name": "active_4",
+      "duration_s": 60,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "silence_5",
+      "duration_s": 150,
+      "rate_rps": 0
+    },
+    {
+      "name": "active_5",
+      "duration_s": 60,
+      "rate_rps": 4.0
+    },
+    {
+      "name": "silence_6",
+      "duration_s": 150,
+      "rate_rps": 0
+    },
+    {
+      "name": "active_6",
+      "duration_s": 60,
+      "rate_rps": 4.0
+    }
+  ]
+}

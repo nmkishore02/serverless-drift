@@ -1,0 +1,10 @@
+{
+  "name": "steady",
+  "phases": [
+    {
+      "name": "steady_0.5C",
+      "duration_s": 1200,
+      "rate_rps": 4.0
+    }
+  ]
+}

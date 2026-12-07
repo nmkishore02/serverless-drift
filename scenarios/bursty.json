@@ -1,0 +1,155 @@
+{
+  "name": "bursty",
+  "phases": [
+    {
+      "name": "low_1",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_1",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_2",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_2",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_3",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_3",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_4",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_4",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_5",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_5",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_6",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_6",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_7",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_7",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_8",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_8",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_9",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_9",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_10",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_10",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_11",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_11",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_12",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_12",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_13",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_13",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_14",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_14",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "low_15",
+      "duration_s": 40,
+      "rate_rps": 2.0
+    },
+    {
+      "name": "burst_15",
+      "duration_s": 20,
+      "rate_rps": 8.0
+    }
+  ]
+}
