@@ -1,0 +1,6 @@
+REPOSITORY                 TAG       DIGEST                                                                    IMAGE ID       CREATED        SIZE
+dev.local/fn-io-oriented   v1        sha256:c85364deed04dbaee50c4b9492b29a0d7ebc5fc78b61675ee64333dad60b8553   c85364deed04   2 days ago     211MB
+dev.local/fn-cpu-heavy     v1        sha256:c1ceab55d0dd55a02c963c5c879f6a918bc21d94503102acae79f7889a8d1fbe   c1ceab55d0dd   2 days ago     211MB
+fn-lightweight             v1        sha256:ca498db18c6bbced8dd249ab9991af4e20a5ed7202a22cef8e7377bba379638e   ca498db18c6b   3 days ago     212MB
+dev.local/fn-lightweight   v1        <none>                                                                    ca498db18c6b   3 days ago     212MB
+kindest/node               <none>    sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5   a1ed56cfb0e7   3 months ago   1.34GB

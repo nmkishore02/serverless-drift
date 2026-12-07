@@ -1,0 +1,6 @@
+Client Version: v1.37.3
+Kustomize Version: v5.8.1
+kn: command not found
+kind v0.34.0-alpha+9abdf1c7b4bad9 go1.27.4 linux/amd64
+Docker version 29.10.1, build c48360f
+Python 3.14.4
