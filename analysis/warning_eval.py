@@ -1,32 +1,24 @@
-import argparse, glob, os
-import pandas as pd
+import argparse
+from pathlib import Path
 import numpy as np
+import pandas as pd
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--harness-dir", default="results/harness")
-parser.add_argument("--threshold", type=float, default=None, help="SLO threshold L in ms")
-parser.add_argument("--horizon", type=int, default=3)
-parser.add_argument("--window-s", type=int, default=10)
-parser.add_argument("--out", default="results/warning.csv")
-args = parser.parse_args()
+def parse_fn_and_scen(run_id: str):
+    parts = run_id.split("_")
+    if len(parts) >= 3:
+        return parts[0], parts[1]
+    return "default", parts[0]
 
-files = sorted(glob.glob(os.path.join(args.harness_dir, "*.csv")))
-if args.threshold is None and files:
-    all_y = pd.concat([pd.read_csv(f)["y_true"] for f in files])
-    L = float(np.percentile(all_y, 90))
-else:
-    L = args.threshold or 500.0
-print(f"Using SLO threshold L = {L:.2f} ms")
-
-def eval_series(y_true, y_pred, h, win_s):
+def eval_series(y_true, y_warn, L, horizon, window_s=10.0):
     bad = y_true > L
-    warn = y_pred > L
-    tp = np.sum(bad & warn)
-    fp = np.sum(~bad & warn)
-    fn = np.sum(bad & ~warn)
+    warn = y_warn > L
+
+    tp = int(np.sum(bad & warn))
+    fp = int(np.sum((~bad) & warn))
+    fn = int(np.sum(bad & (~warn)))
+
     prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    f1 = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0.0
 
     # Episodes: >= 2 consecutive bad windows
     episodes = []
@@ -36,50 +28,86 @@ def eval_series(y_true, y_pred, h, win_s):
             j = i
             while j < len(bad) and bad[j]:
                 j += 1
-            if (j - i) >= 2:
-                episodes.append((i, j))
+            if j - i >= 2:
+                episodes.append((i, j - 1))
             i = j
         else:
             i += 1
 
     caught = 0
     lead_times = []
-    for start, _ in episodes:
-        # Warning issued at t about t+h
-        earliest = None
-        for lookback in range(1, 13):
-            t_issue = start - lookback
-            if t_issue >= 0 and warn[t_issue]:
-                earliest = t_issue
-            elif earliest is not None:
-                break
-        if earliest is not None:
+    for ep_start, ep_end in episodes:
+        # Check if any warning was issued before ep_start (up to 12 windows back)
+        lookback_start = max(0, ep_start - 12)
+        if np.any(warn[lookback_start:ep_start]):
             caught += 1
-            lead_times.append((start - earliest) * win_s)
+            # Earliest unbroken chain leading into ep_start
+            k = ep_start - 1
+            while k >= lookback_start and warn[k]:
+                k -= 1
+            earliest_warn_idx = k + 1
+            # Warning at index k predicts k + horizon; lead time in seconds:
+            lead_s = max(0.0, (ep_start - earliest_warn_idx) * window_s)
+            lead_times.append(lead_s)
 
-    dur_hr = (len(y_true) * win_s) / 3600.0
-    return {
-        "precision": round(prec, 3),
-        "recall": round(rec, 3),
-        "f1": round(f1, 3),
-        "episodes_caught_share": round(caught / len(episodes), 3) if episodes else np.nan,
-        "median_lead_s": float(np.median(lead_times)) if lead_times else 0.0,
-        "false_warnings_per_hr": round(fp / max(dur_hr, 1e-6), 2),
-    }
+    ep_share = caught / len(episodes) if episodes else np.nan
+    med_lead = float(np.median(lead_times)) if lead_times else 0.0
+    dur_hr = (len(y_true) * window_s) / 3600.0
+    fa_per_hr = fp / dur_hr if dur_hr > 0 else 0.0
+    return prec, rec, ep_share, med_lead, fa_per_hr
 
-rows = []
-for f in files:
-    df = pd.read_csv(f)
-    if len(df) == 0:
-        continue
-    run_id = str(df["run_id"].iloc[0])
-    strategy = str(df["strategy"].iloc[0])
-    scenario = run_id.rsplit("_", 1)[0]
-    m = eval_series(df["y_true"].values, df["y_pred"].values, args.horizon, args.window_s)
-    rows.append({"scenario": scenario, "run_id": run_id, "strategy": strategy, **m})
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--harness-dir", default="results/harness")
+    parser.add_argument("--horizon", type=int, default=3)
+    args = parser.parse_args()
 
-res = pd.DataFrame(rows)
-os.makedirs(os.path.dirname(args.out), exist_ok=True)
-res.to_csv(args.out, index=False)
-if len(res) > 0:
-    print(res.groupby(["scenario", "strategy"])[["precision", "recall", "episodes_caught_share", "median_lead_s", "false_warnings_per_hr"]].mean().round(3).to_string())
+    h_dir = Path(args.harness_dir)
+    dfs = []
+    for p in sorted(h_dir.glob("*.csv")):
+        d = pd.read_csv(p)
+        if not d.empty:
+            dfs.append(d)
+
+    if not dfs:
+        print("No harness CSVs found.")
+        return
+
+    all_df = pd.concat(dfs, ignore_index=True)
+    all_df[["fn", "scenario"]] = all_df["run_id"].apply(lambda x: pd.Series(parse_fn_and_scen(str(x))))
+
+    # Compute L per function (90th percentile of y_true)
+    thresholds = all_df.groupby("fn")["y_true"].quantile(0.90).to_dict()
+    for fn, L in thresholds.items():
+        print(f"Using SLO threshold L for {fn} = {L:.2f} ms")
+
+    rows = []
+    for (fn, scen, run_id, strat), grp in all_df.groupby(["fn", "scenario", "run_id", "strategy"]):
+        L = thresholds[fn]
+        grp = grp.sort_values("t").reset_index(drop=True)
+        y_true = grp["y_true"].values
+        y_pred = grp["y_pred"].values
+        prec, rec, ep_share, med_lead, fa_hr = eval_series(y_true, y_pred, L, args.horizon)
+        rows.append({
+            "fn": fn, "scenario": scen, "run_id": run_id, "strategy": strat,
+            "precision": prec, "recall": rec, "episodes_caught_share": ep_share,
+            "median_lead_s": med_lead, "false_warnings_per_hr": fa_hr
+        })
+
+        # Reactive baseline (using observed y_true shifted by horizon as proxy for current p95_lag0)
+        if strat == "static":
+            y_react = pd.Series(y_true).shift(args.horizon).fillna(0).values
+            r_prec, r_rec, r_ep, _, r_fa = eval_series(y_true, y_react, L, 0)
+            rows.append({
+                "fn": fn, "scenario": scen, "run_id": run_id, "strategy": "reactive",
+                "precision": r_prec, "recall": r_rec, "episodes_caught_share": r_ep,
+                "median_lead_s": 0.0, "false_warnings_per_hr": r_fa
+            })
+
+    out_df = pd.DataFrame(rows)
+    Path("results").mkdir(exist_ok=True)
+    out_df.to_csv("results/warning.csv", index=False)
+    print(out_df.groupby(["fn", "scenario", "strategy"])[["precision", "recall", "episodes_caught_share", "median_lead_s", "false_warnings_per_hr"]].mean())
+
+if __name__ == "__main__":
+    main()

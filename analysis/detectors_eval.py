@@ -1,28 +1,20 @@
-import argparse, json, os
-import pandas as pd
+import argparse
+import json
+from pathlib import Path
 import numpy as np
+import pandas as pd
 from xgboost import XGBRegressor
-from river import drift
-
-parser = argparse.ArgumentParser()
-parser.add_argument("--tune-runs", required=True)
-parser.add_argument("--test-runs", required=True)
-parser.add_argument("--horizon", type=int, default=3)
-args = parser.parse_args()
+from river.drift import ADWIN, PageHinkley, KSWIN
 
 FEATURES = ["rate", "iat_cv", "max_conc", "cold_ratio", "rate_delta", "p95_lag0", "p50_lag0", "p95_lag1", "p95_lag2"]
-target_col = f"target_h{args.horizon}"
 
-def load_run(run_id):
-    df = pd.read_csv(f"data/windows/{run_id}.csv")
-    df = df[df["has_target"] == True].copy().reset_index(drop=True)
-    df["iat_cv"] = df["iat_cv"].fillna(1.0)
-    df["cold_ratio"] = df["cold_ratio"].fillna(0.0)
-    with open(f"data/raw/{run_id}/changes.json") as f:
+def parse_scenario(run_id: str) -> str:
+    parts = run_id.split("_")
+    return parts[1] if len(parts) >= 3 else parts[0]
+
+def get_events(changes_path: Path, scenario: str):
+    with open(changes_path) as f:
         changes = json.load(f)
-    return df, changes
-
-def get_ground_truth_events(changes, scenario):
     events = []
     for i in range(1, len(changes)):
         prev_r = changes[i - 1]["rate_rps"]
@@ -35,101 +27,137 @@ def get_ground_truth_events(changes, scenario):
                 events.append(changes[i]["start_ts"])
     return events
 
-def build_streams(df):
-    init_n = min(60, len(df) // 3)
+def build_streams(run_id: str, horizon: int):
+    df = pd.read_csv(f"data/windows/{run_id}.csv")
+    target_col = f"target_h{horizon}"
+    df = df[df[target_col].notna()].copy().reset_index(drop=True)
+    for c in ["iat_cv"]:
+        df[c] = df[c].fillna(1.0)
+    df["cold_ratio"] = df["cold_ratio"].fillna(0.0)
+
+    init_n = min(60, max(10, len(df) // 4))
+    X = df[FEATURES].values
+    y = df[target_col].values
+
+    # Train on first half of init_n, evaluate out-of-sample on second half for standardization
+    split = max(5, init_n // 2)
     model = XGBRegressor(n_estimators=300, max_depth=4, learning_rate=0.05, random_state=0)
-    model.fit(df[FEATURES].iloc[:init_n], df[target_col].iloc[:init_n])
-    preds = model.predict(df[FEATURES])
-    err_stream = np.abs(df[target_col].values - preds)
-    rate_stream = df["rate"].values
+    model.fit(X[:split], y[:split])
 
-    def standardize(arr):
-        mu, sd = np.mean(arr[:init_n]), np.std(arr[:init_n])
-        return (arr - mu) / (sd if sd > 1e-9 else 1.0)
+    preds = model.predict(X[split:])
+    errs = np.abs(y[split:] - preds)
+    err_mean = np.mean(errs[:split]) if len(errs) >= split else np.mean(errs)
+    err_std = np.std(errs[:split]) if len(errs) >= split else np.std(errs)
+    err_std = err_std if err_std > 1e-6 else 1.0
+    err_stream = (errs - err_mean) / err_std
 
-    return standardize(err_stream), standardize(rate_stream), df["window_start_ts"].values
+    rates = df["rate"].values[split:]
+    r_mean = np.mean(rates[:split]) if len(rates) >= split else np.mean(rates)
+    r_std = np.std(rates[:split]) if len(rates) >= split else np.std(rates)
+    r_std = r_std if r_std > 1e-6 else 1.0
+    rate_stream = (rates - r_mean) / r_std
 
-def eval_detector(det_fn, stream, timestamps, events):
+    timestamps = df["window_start_ts"].values[split:] + 10.0  # stamp with window_end_ts
+    duration_hr = (timestamps[-1] - timestamps[0]) / 3600.0 if len(timestamps) > 1 else 1.0
+    return timestamps, err_stream, rate_stream, duration_hr
+
+def score_detector(det_fn, stream, timestamps, events, duration_hr):
     det = det_fn()
     detections = []
-    for val, ts in zip(stream, timestamps):
+    for ts, val in zip(timestamps, stream):
         det.update(float(val))
         if det.drift_detected:
             detections.append(ts)
 
-    matched_events = set()
+    matched_dets = set()
     delays = []
-    false_alarms = 0
-    for d_ts in detections:
-        matched = False
-        for idx, ev_ts in enumerate(events):
-            if ev_ts <= d_ts <= ev_ts + 120.0 and idx not in matched_events:
-                matched_events.add(idx)
-                delays.append(d_ts - ev_ts)
-                matched = True
-                break
-        if not matched:
-            false_alarms += 1
+    misses = 0
+    for ev in events:
+        hits = [d for d in detections if ev <= d <= ev + 120.0]
+        if hits:
+            first_hit = min(hits)
+            delays.append(first_hit - ev)
+            for h in hits:
+                matched_dets.add(h)
+        else:
+            misses += 1
 
-    misses = len(events) - len(matched_events)
-    dur_hours = (timestamps[-1] - timestamps[0]) / 3600.0 if len(timestamps) > 1 else 1.0
-    return {
-        "n_events": len(events),
-        "misses": misses,
-        "miss_rate": misses / len(events) if len(events) > 0 else 0.0,
-        "fa_per_hr": false_alarms / max(dur_hours, 1e-6),
-        "mean_delay": float(np.mean(delays)) if delays else np.nan,
-    }
+    false_alarms = len([d for d in detections if d not in matched_dets])
+    miss_rate = misses / len(events) if events else 0.0
+    fa_per_hr = false_alarms / duration_hr if duration_hr > 0 else 0.0
+    mean_delay = float(np.mean(delays)) if delays else np.nan
+    return mean_delay, miss_rate, fa_per_hr
 
-GRID = {
-    "adwin": [{"delta": d} for d in [0.0005, 0.002, 0.01, 0.05]],
-    "ph": [{"min_instances": 10, "delta": d, "threshold": t} for d in [0.005, 0.05, 0.5] for t in [5, 20, 50, 100]],
-    "kswin": [{"alpha": a, "window_size": w, "stat_size": s, "seed": 0} for a in [0.001, 0.005, 0.01] for w in [60, 100] for s in [20, 30]],
-}
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tune-runs", required=True)
+    parser.add_argument("--test-runs", required=True)
+    parser.add_argument("--horizon", type=int, default=3)
+    args = parser.parse_args()
 
-def make_det(name, params):
-    if name == "adwin": return lambda: drift.ADWIN(**params)
-    if name == "ph": return lambda: drift.PageHinkley(**params)
-    if name == "kswin": return lambda: drift.KSWIN(**params)
+    tune_runs = [r.strip() for r in args.tune_runs.split(",") if r.strip()]
+    test_runs = [r.strip() for r in args.test_runs.split(",") if r.strip()]
 
-tune_list = [r.strip() for r in args.tune_runs.split(",") if r.strip()]
-test_list = [r.strip() for r in args.test_runs.split(",") if r.strip()]
+    configs = []
+    for d in [0.0005, 0.002, 0.01, 0.05]:
+        configs.append(("adwin", {"delta": d}, lambda d=d: ADWIN(delta=d)))
+    for d in [0.005, 0.05, 0.5]:
+        for th in [5, 20, 50, 100]:
+            configs.append(("ph", {"min_instances": 10, "delta": d, "threshold": th}, lambda d=d, th=th: PageHinkley(min_instances=10, delta=d, threshold=th)))
+    for a in [0.001, 0.005, 0.01]:
+        for ws in [60, 100]:
+            for ss in [20, 30]:
+                configs.append(("kswin", {"alpha": a, "window_size": ws, "stat_size": ss, "seed": 0}, lambda a=a, ws=ws, ss=ss: KSWIN(alpha=a, window_size=ws, stat_size=ss, seed=0)))
 
-tune_rows = []
-for r in tune_list:
-    df, changes = load_run(r)
-    scen = r.rsplit("_", 1)[0]
-    events = get_ground_truth_events(changes, scen)
-    err_s, rate_s, ts = build_streams(df)
-    for stream_name, stream in [("error", err_s), ("rate", rate_s)]:
-        for det_name, param_list in GRID.items():
-            for p in param_list:
-                res = eval_detector(make_det(det_name, p), stream, ts, events)
-                tune_rows.append({"run": r, "scenario": scen, "stream": stream_name, "detector": det_name, "params": json.dumps(p), **res})
+    tune_rows = []
+    for run_id in tune_runs:
+        scen = parse_scenario(run_id)
+        events = get_events(Path(f"data/raw/{run_id}/changes.json"), scen)
+        ts, err_s, rate_s, dur_hr = build_streams(run_id, args.horizon)
+        for stream_name, stream in [("error", err_s), ("rate", rate_s)]:
+            for det_name, params, det_fn in configs:
+                delay, mr, fa = score_detector(det_fn, stream, ts, events, dur_hr)
+                tune_rows.append({
+                    "run_id": run_id, "scenario": scen, "detector": det_name,
+                    "stream": stream_name, "params": json.dumps(params),
+                    "mean_delay": delay, "miss_rate": mr, "fa_per_hr": fa,
+                    "score": mr + fa / 10.0
+                })
 
-tune_df = pd.DataFrame(tune_rows)
-os.makedirs("results", exist_ok=True)
-tune_df.to_csv("results/detectors_tune.csv", index=False)
+    tune_df = pd.DataFrame(tune_rows)
+    Path("results").mkdir(exist_ok=True)
+    tune_df.to_csv("results/detectors_tune.csv", index=False)
 
-best_params = {}
-for (stream_name, det_name), grp in tune_df.groupby(["stream", "detector"]):
-    agg = grp.groupby("params").agg(miss_rate=("miss_rate", "mean"), fa_per_hr=("fa_per_hr", "mean"), mean_delay=("mean_delay", "mean")).reset_index()
-    agg["score"] = agg["miss_rate"] + agg["fa_per_hr"] / 10.0
-    best = agg.sort_values(["score", "mean_delay"]).iloc[0]
-    best_params[(stream_name, det_name)] = json.loads(best["params"])
+    best_configs = {}
+    for (det_name, stream_name), grp in tune_df.groupby(["detector", "stream"]):
+        agg = grp.groupby("params").agg({"score": "mean", "mean_delay": "mean"}).reset_index()
+        best_row = agg.sort_values(["score", "mean_delay"]).iloc[0]
+        best_configs[(det_name, stream_name)] = json.loads(best_row["params"])
 
-test_rows = []
-for r in test_list:
-    df, changes = load_run(r)
-    scen = r.rsplit("_", 1)[0]
-    events = get_ground_truth_events(changes, scen)
-    err_s, rate_s, ts = build_streams(df)
-    for stream_name, stream in [("error", err_s), ("rate", rate_s)]:
-        for det_name in ["adwin", "ph", "kswin"]:
-            p = best_params[(stream_name, det_name)]
-            res = eval_detector(make_det(det_name, p), stream, ts, events)
-            test_rows.append({"run": r, "scenario": scen, "stream": stream_name, "detector": det_name, "params": json.dumps(p), **res})
+    test_rows = []
+    for run_id in test_runs:
+        scen = parse_scenario(run_id)
+        events = get_events(Path(f"data/raw/{run_id}/changes.json"), scen)
+        ts, err_s, rate_s, dur_hr = build_streams(run_id, args.horizon)
+        for stream_name, stream in [("error", err_s), ("rate", rate_s)]:
+            for det_name in ["adwin", "ph", "kswin"]:
+                p = best_configs[(det_name, stream_name)]
+                if det_name == "adwin":
+                    fn = lambda p=p: ADWIN(**p)
+                elif det_name == "ph":
+                    fn = lambda p=p: PageHinkley(**p)
+                else:
+                    fn = lambda p=p: KSWIN(**p)
+                delay, mr, fa = score_detector(fn, stream, ts, events, dur_hr)
+                test_rows.append({
+                    "run_id": run_id, "scenario": scen, "detector": det_name,
+                    "stream": stream_name, "params": json.dumps(p),
+                    "mean_delay_s": delay, "miss_rate": mr, "fa_per_hr": fa
+                })
 
-test_df = pd.DataFrame(test_rows)
-test_df.to_csv("results/detectors_test.csv", index=False)
-print(test_df.groupby(["scenario", "stream", "detector"])[["mean_delay", "miss_rate", "fa_per_hr"]].mean().round(3).to_string())
+    test_df = pd.DataFrame(test_rows)
+    test_df.to_csv("results/detectors_test.csv", index=False)
+    print(test_df.groupby(["scenario", "detector", "stream"])[["mean_delay_s", "miss_rate", "fa_per_hr"]].mean())
+
+if __name__ == "__main__":
+    main()

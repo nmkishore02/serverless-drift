@@ -1,121 +1,128 @@
-import argparse, json, os
-import pandas as pd
+import argparse
+import json
+from pathlib import Path
 import numpy as np
+import pandas as pd
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--run-dir", required=True)
-parser.add_argument("--window-s", type=int, default=10)
-parser.add_argument("--warmup-s", type=int, default=60)
-parser.add_argument("--out", required=True)
-args = parser.parse_args()
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run-dir", required=True)
+    parser.add_argument("--window-s", type=float, default=10.0)
+    parser.add_argument("--warmup-s", type=float, default=60.0)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args()
 
-df = pd.read_csv(os.path.join(args.run_dir, "requests.csv"))
-with open(os.path.join(args.run_dir, "changes.json")) as f:
-    changes = json.load(f)
+    run_dir = Path(args.run_dir)
+    df = pd.read_csv(run_dir / "requests.csv")
+    with open(run_dir / "changes.json") as f:
+        changes = json.load(f)
 
-run_id = str(df["run_id"].iloc[0]) if len(df) > 0 else os.path.basename(args.run_dir.rstrip("/"))
-t_min = df["sent_ts"].min() + args.warmup_s
-df = df[df["sent_ts"] >= t_min].sort_values("sent_ts").reset_index(drop=True)
+    if df.empty:
+        raise ValueError(f"Empty requests.csv in {run_dir}")
 
-if len(df) == 0:
-    raise SystemExit("No requests remaining after warmup.")
+    run_id = str(df["run_id"].iloc[0])
+    t_min = df["sent_ts"].min() + args.warmup_s
+    df = df[df["sent_ts"] >= t_min].copy()
+    if df.empty:
+        raise ValueError("No requests left after warmup")
 
-t_start = df["sent_ts"].iloc[0]
-t_end = df["sent_ts"].iloc[-1]
-n_windows = int(np.floor((t_end - t_start) / args.window_s)) + 1
+    t_start = df["sent_ts"].min()
+    t_end = df["sent_ts"].max()
+    n_win = int(np.floor((t_end - t_start) / args.window_s)) + 1
 
-df["end_ts"] = df["sent_ts"] + (df["e2e_ms"].fillna(0) / 1000.0)
+    df["end_ts"] = df["sent_ts"] + (df["e2e_ms"] / 1000.0)
 
-def get_phase(ws, we):
-    best_p, best_ov = "unknown", -1.0
-    for ch in changes:
-        ov = max(0.0, min(we, ch["end_ts"]) - max(ws, ch["start_ts"]))
-        if ov > best_ov:
-            best_ov = ov
-            best_p = ch["phase"]
-    return best_p
+    rows = []
+    prev_rate = 0.0
+    last_p95 = np.nan
+    last_p50 = np.nan
 
-rows = []
-prev_rate = np.nan
-last_p95, last_p50 = np.nan, np.nan
-p95_hist = []
+    for w in range(n_win):
+        w_start = t_start + w * args.window_s
+        w_end = w_start + args.window_s
 
-for w in range(n_windows):
-    ws = t_start + w * args.window_s
-    we = ws + args.window_s
-    sub = df[(df["sent_ts"] >= ws) & (df["sent_ts"] < we)]
-    n_req = len(sub)
-    ok = sub[sub["status"] == 200]
-    n_ok = len(ok)
-    rate = n_req / args.window_s
-    err_share = (n_req - n_ok) / n_req if n_req > 0 else 0.0
+        sub = df[(df["sent_ts"] >= w_start) & (df["sent_ts"] < w_end)]
+        n_req = len(sub)
+        ok = sub[sub["status"] == 200]
+        n_ok = len(ok)
+        rate = n_req / args.window_s
+        err_share = (n_req - n_ok) / n_req if n_req > 0 else 0.0
 
-    if n_ok > 0:
-        p50_ms = float(np.percentile(ok["e2e_ms"], 50))
-        p95_ms = float(np.percentile(ok["e2e_ms"], 95))
-        cold_ratio = float((ok["cold"].astype(str).str.lower() == "true").mean())
-        last_p95, last_p50 = p95_ms, p50_ms
-    else:
-        p50_ms, p95_ms, cold_ratio = np.nan, np.nan, np.nan
+        if n_ok > 0:
+            p50 = float(np.percentile(ok["e2e_ms"], 50))
+            p95 = float(np.percentile(ok["e2e_ms"], 95))
+            cold_ratio = float((ok["cold"].astype(str).str.lower() == "true").mean())
+            last_p95, last_p50 = p95, p50
+        else:
+            p50, p95, cold_ratio = np.nan, np.nan, np.nan
 
-    if n_req >= 3:
-        gaps = np.diff(sub["sent_ts"].values)
-        mean_g = np.mean(gaps)
-        iat_cv = float(np.std(gaps) / mean_g) if mean_g > 0 else 1.0
-    else:
-        iat_cv = np.nan
+        if n_req >= 3:
+            iats = np.diff(np.sort(sub["sent_ts"].values))
+            mean_iat = np.mean(iats)
+            iat_cv = float(np.std(iats) / mean_iat) if mean_iat > 0 else 1.0
+        else:
+            iat_cv = np.nan
 
-    # Max concurrency including requests started earlier and still in flight
-    active = df[(df["sent_ts"] < we) & (df["end_ts"] > ws)]
-    if len(active) > 0:
-        events = []
-        for s_t, e_t in zip(active["sent_ts"], active["end_ts"]):
-            events.append((max(ws, s_t), 1))
-            events.append((min(we, e_t), -1))
-        events.sort(key=lambda x: (x[0], x[1]))
-        cur, max_conc = 0, 0
-        for _, d in events:
-            cur += d
-            if cur > max_conc:
-                max_conc = cur
-    else:
-        max_conc = 0
+        # In-flight requests during [w_start, w_end)
+        in_flight = df[(df["sent_ts"] < w_end) & (df["end_ts"] > w_start)]
+        if len(in_flight) > 0:
+            events = []
+            for s, e in zip(in_flight["sent_ts"], in_flight["end_ts"]):
+                events.append((max(s, w_start), 1))
+                events.append((min(e, w_end), -1))
+            events.sort(key=lambda x: (x[0], x[1]))
+            conc, max_conc = 0, 0
+            for _, delta in events:
+                conc += delta
+                if conc > max_conc:
+                    max_conc = conc
+        else:
+            max_conc = 0
 
-    rate_delta = (rate - prev_rate) if not np.isnan(prev_rate) else 0.0
-    prev_rate = rate
+        # Dominant phase
+        phase_name = "unknown"
+        best_overlap = -1.0
+        for ch in changes:
+            overlap = min(w_end, ch["end_ts"]) - max(w_start, ch["start_ts"])
+            if overlap > best_overlap:
+                best_overlap = overlap
+                phase_name = ch["phase"]
 
-    p95_lag0 = p95_ms if not np.isnan(p95_ms) else last_p95
-    p50_lag0 = p50_ms if not np.isnan(p50_ms) else last_p50
-    p95_lag1 = p95_hist[-1] if len(p95_hist) >= 1 else p95_lag0
-    p95_lag2 = p95_hist[-2] if len(p95_hist) >= 2 else p95_lag1
-    p95_hist.append(p95_lag0)
+        rows.append({
+            "run_id": run_id,
+            "window_start_ts": w_start,
+            "rate": rate,
+            "iat_cv": iat_cv,
+            "max_conc": max_conc,
+            "cold_ratio": cold_ratio,
+            "rate_delta": rate - prev_rate if w > 0 else 0.0,
+            "p95_ms": p95,
+            "p50_ms": p50,
+            "n_req": n_req,
+            "n_ok": n_ok,
+            "err_share": err_share,
+            "phase": phase_name,
+        })
+        prev_rate = rate
 
-    rows.append({
-        "run_id": run_id,
-        "window_start_ts": ws,
-        "n_req": n_req,
-        "n_ok": n_ok,
-        "rate": rate,
-        "err_share": err_share,
-        "p50_ms": p50_ms,
-        "p95_ms": p95_ms,
-        "iat_cv": iat_cv,
-        "max_conc": max_conc,
-        "cold_ratio": cold_ratio,
-        "rate_delta": rate_delta,
-        "p95_lag0": p95_lag0,
-        "p50_lag0": p50_lag0,
-        "p95_lag1": p95_lag1,
-        "p95_lag2": p95_lag2,
-        "phase": get_phase(ws, we),
-    })
+    out_df = pd.DataFrame(rows)
+    out_df["p95_lag0"] = out_df["p95_ms"].ffill()
+    out_df["p50_lag0"] = out_df["p50_ms"].ffill()
+    out_df["p95_lag1"] = out_df["p95_lag0"].shift(1).bfill()
+    out_df["p95_lag2"] = out_df["p95_lag0"].shift(2).bfill()
 
-out_df = pd.DataFrame(rows)
-for h in [1, 3, 6]:
-    out_df[f"target_h{h}"] = out_df["p95_ms"].shift(-h)
+    out_df["target_h1"] = out_df["p95_ms"].shift(-1)
+    out_df["target_h3"] = out_df["p95_ms"].shift(-3)
+    out_df["target_h6"] = out_df["p95_ms"].shift(-6)
 
-out_df["has_target"] = out_df["target_h1"].notna() & out_df["target_h3"].notna() & out_df["target_h6"].notna() & out_df["p95_lag0"].notna()
+    out_df["has_h1"] = out_df["target_h1"].notna()
+    out_df["has_h3"] = out_df["target_h3"].notna()
+    out_df["has_h6"] = out_df["target_h6"].notna()
+    out_df["has_target"] = out_df["has_h1"]
 
-os.makedirs(os.path.dirname(args.out), exist_ok=True)
-out_df.to_csv(args.out, index=False)
-print(f"Saved {args.out}: rows={len(out_df)}, empty_windows={(out_df['n_ok']==0).sum()}, mean_rate={out_df['rate'].mean():.2f}, mean_p95={out_df['p95_ms'].mean():.2f}")
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    out_df.to_csv(args.out, index=False)
+    print(f"{run_id}: rows={len(out_df)}, empty={(out_df['n_ok']==0).sum()}, mean_rate={out_df['rate'].mean():.2f}, mean_p95={out_df['p95_ms'].mean():.2f}")
+
+if __name__ == "__main__":
+    main()

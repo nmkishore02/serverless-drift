@@ -1,0 +1,12 @@
+{
+  "name": "calibrate",
+  "phases": [
+    {"name": "rps_1", "duration_s": 60, "rate_rps": 1},
+    {"name": "rps_2", "duration_s": 60, "rate_rps": 2},
+    {"name": "rps_4", "duration_s": 60, "rate_rps": 4},
+    {"name": "rps_6", "duration_s": 60, "rate_rps": 6},
+    {"name": "rps_8", "duration_s": 60, "rate_rps": 8},
+    {"name": "rps_12", "duration_s": 60, "rate_rps": 12},
+    {"name": "rps_16", "duration_s": 60, "rate_rps": 16}
+  ]
+}
