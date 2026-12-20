@@ -13,11 +13,15 @@ def healthz():
 @app.route("/")
 def handle():
     global _is_cold
+    try:
+        reps = min(max(int(request.args.get("reps", 1)), 1), 20)
+    except (ValueError, TypeError):
+        return jsonify({"error": "invalid reps parameter"}), 400
+
     with _cold_lock:
         cold = _is_cold
         _is_cold = False
 
-    reps = min(max(int(request.args.get("reps", 1)), 1), 20)
     t0 = time.perf_counter()
     for _ in range(reps):
         with Image.open("sample.jpg") as img:

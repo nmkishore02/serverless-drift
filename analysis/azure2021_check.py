@@ -31,11 +31,14 @@ def build_windows(fdf: pd.DataFrame, window_s: float, horizon: int = 3) -> pd.Da
             p50, p95, iat_cv, max_conc = np.nan, np.nan, np.nan, 0
 
         rows.append({
+            "win_idx": w,
             "window_start_ts": t0 + w * window_s,
             "rate": rate,
             "iat_cv": iat_cv,
             "max_conc": max_conc,
+            "cold_ratio": 0.0,
             "rate_delta": rate - prev_rate if w > 0 else 0.0,
+            "phase": "azure2021",
             "p95_ms": p95,
             "p50_ms": p50,
             "n_req": n_req,
@@ -57,7 +60,7 @@ def main():
     parser.add_argument("--min-invocations", type=int, default=50000)
     parser.add_argument("--top", type=int, default=3)
     parser.add_argument("--window-s", type=float, default=60.0)
-    parser.add_argument("--out-dir", default="data/windows/azure2021")
+    parser.add_argument("--out-dir", default="data/windows")
     args = parser.parse_args()
 
     df = pd.read_csv(args.trace_file)

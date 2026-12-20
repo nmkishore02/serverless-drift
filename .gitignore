@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 *.zip
 .DS_Store
+
+data/traces/
+*.zip
+*.log

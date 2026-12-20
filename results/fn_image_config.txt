@@ -1,0 +1,41 @@
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"serving.knative.dev/v1","kind":"Service","metadata":{"annotations":{},"name":"fn-image","namespace":"default"},"spec":{"template":{"metadata":{"annotations":{"autoscaling.knative.dev/max-scale":"4","autoscaling.knative.dev/min-scale":"0","autoscaling.knative.dev/scale-to-zero-pod-retention-period":"30s","autoscaling.knative.dev/target":"3","autoscaling.knative.dev/window":"30s"}},"spec":{"containerConcurrency":4,"containers":[{"image":"dev.local/fn-image:v1","ports":[{"containerPort":8080}],"resources":{"limits":{"cpu":"500m","memory":"256Mi"},"requests":{"cpu":"250m","memory":"128Mi"}}}]}}}}
+    serving.knative.dev/creator: kubernetes-admin
+    serving.knative.dev/lastModifier: kubernetes-admin
+  creationTimestamp: "2026-12-07T10:03:44Z"
+  generation: 1
+  name: fn-image
+  namespace: default
+  resourceVersion: "421876"
+  uid: 8f4acfd3-48d2-4807-bc64-9d6218455c3a
+spec:
+  template:
+--
+      annotations:
+        autoscaling.knative.dev/max-scale: "4"
+        autoscaling.knative.dev/min-scale: "0"
+        autoscaling.knative.dev/scale-to-zero-pod-retention-period: 30s
+        autoscaling.knative.dev/target: "3"
+        autoscaling.knative.dev/window: 30s
+    spec:
+      containerConcurrency: 4
+      containers:
+      - image: dev.local/fn-image:v1
+        name: user-container
+        ports:
+        - containerPort: 8080
+--
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 250m
+            memory: 128Mi
+      enableServiceLinks: false
+      timeoutSeconds: 300
+  traffic:
+  - latestRevision: true
+    percent: 100
+status:

@@ -22,6 +22,9 @@ def get_events(changes_path: Path, scenario: str):
         if scenario == "sparse":
             if (prev_r == 0 and curr_r > 0) or (prev_r > 0 and curr_r == 0):
                 events.append(changes[i]["start_ts"])
+        elif scenario == "ramp":
+            if prev_r > 0 and abs(curr_r - prev_r) / prev_r >= 0.10:
+                events.append(changes[i]["start_ts"])
         else:
             if prev_r > 0 and abs(curr_r - prev_r) / prev_r >= 0.30:
                 events.append(changes[i]["start_ts"])
@@ -57,9 +60,10 @@ def build_streams(run_id: str, horizon: int):
     r_std = r_std if r_std > 1e-6 else 1.0
     rate_stream = (rates - r_mean) / r_std
 
-    timestamps = df["window_start_ts"].values[split:] + 10.0  # stamp with window_end_ts
-    duration_hr = (timestamps[-1] - timestamps[0]) / 3600.0 if len(timestamps) > 1 else 1.0
-    return timestamps, err_stream, rate_stream, duration_hr
+    timestamps_rate = df["window_start_ts"].values[split:] + 10.0  # stamp with window_end_ts
+    timestamps_err = timestamps_rate + horizon * 10.0  # error is known only h windows later
+    duration_hr = (timestamps_rate[-1] - timestamps_rate[0]) / 3600.0 if len(timestamps_rate) > 1 else 1.0
+    return timestamps_err, timestamps_rate, err_stream, rate_stream, duration_hr
 
 def score_detector(det_fn, stream, timestamps, events, duration_hr):
     det = det_fn()
@@ -113,8 +117,8 @@ def main():
     for run_id in tune_runs:
         scen = parse_scenario(run_id)
         events = get_events(Path(f"data/raw/{run_id}/changes.json"), scen)
-        ts, err_s, rate_s, dur_hr = build_streams(run_id, args.horizon)
-        for stream_name, stream in [("error", err_s), ("rate", rate_s)]:
+        ts_err, ts_rate, err_s, rate_s, dur_hr = build_streams(run_id, args.horizon)
+        for stream_name, stream, ts in [("error", err_s, ts_err), ("rate", rate_s, ts_rate)]:
             for det_name, params, det_fn in configs:
                 delay, mr, fa = score_detector(det_fn, stream, ts, events, dur_hr)
                 tune_rows.append({
@@ -138,8 +142,8 @@ def main():
     for run_id in test_runs:
         scen = parse_scenario(run_id)
         events = get_events(Path(f"data/raw/{run_id}/changes.json"), scen)
-        ts, err_s, rate_s, dur_hr = build_streams(run_id, args.horizon)
-        for stream_name, stream in [("error", err_s), ("rate", rate_s)]:
+        ts_err, ts_rate, err_s, rate_s, dur_hr = build_streams(run_id, args.horizon)
+        for stream_name, stream, ts in [("error", err_s, ts_err), ("rate", rate_s, ts_rate)]:
             for det_name in ["adwin", "ph", "kswin"]:
                 p = best_configs[(det_name, stream_name)]
                 if det_name == "adwin":

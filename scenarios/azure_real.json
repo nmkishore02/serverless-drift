@@ -1,0 +1,107 @@
+{
+  "name": "azure_real",
+  "source": "AzureFunctions2019_row_26033_min_310_to_330",
+  "scale_factor": 0.0117,
+  "phases": [
+    {
+      "name": "min_0",
+      "duration_s": 60,
+      "rate_rps": 0.498
+    },
+    {
+      "name": "min_1",
+      "duration_s": 60,
+      "rate_rps": 1.02
+    },
+    {
+      "name": "min_2",
+      "duration_s": 60,
+      "rate_rps": 0.576
+    },
+    {
+      "name": "min_3",
+      "duration_s": 60,
+      "rate_rps": 4.005
+    },
+    {
+      "name": "min_4",
+      "duration_s": 60,
+      "rate_rps": 0.502
+    },
+    {
+      "name": "min_5",
+      "duration_s": 60,
+      "rate_rps": 8.0
+    },
+    {
+      "name": "min_6",
+      "duration_s": 60,
+      "rate_rps": 2.388
+    },
+    {
+      "name": "min_7",
+      "duration_s": 60,
+      "rate_rps": 0.085
+    },
+    {
+      "name": "min_8",
+      "duration_s": 60,
+      "rate_rps": 0.0
+    },
+    {
+      "name": "min_9",
+      "duration_s": 60,
+      "rate_rps": 0.051
+    },
+    {
+      "name": "min_10",
+      "duration_s": 60,
+      "rate_rps": 1.231
+    },
+    {
+      "name": "min_11",
+      "duration_s": 60,
+      "rate_rps": 0.085
+    },
+    {
+      "name": "min_12",
+      "duration_s": 60,
+      "rate_rps": 3.823
+    },
+    {
+      "name": "min_13",
+      "duration_s": 60,
+      "rate_rps": 1.26
+    },
+    {
+      "name": "min_14",
+      "duration_s": 60,
+      "rate_rps": 2.559
+    },
+    {
+      "name": "min_15",
+      "duration_s": 60,
+      "rate_rps": 0.153
+    },
+    {
+      "name": "min_16",
+      "duration_s": 60,
+      "rate_rps": 1.157
+    },
+    {
+      "name": "min_17",
+      "duration_s": 60,
+      "rate_rps": 3.01
+    },
+    {
+      "name": "min_18",
+      "duration_s": 60,
+      "rate_rps": 0.0
+    },
+    {
+      "name": "min_19",
+      "duration_s": 60,
+      "rate_rps": 4.304
+    }
+  ]
+}

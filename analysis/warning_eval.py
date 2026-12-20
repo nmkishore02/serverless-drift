@@ -47,7 +47,7 @@ def eval_series(y_true, y_warn, L, horizon, window_s=10.0):
                 k -= 1
             earliest_warn_idx = k + 1
             # Warning at index k predicts k + horizon; lead time in seconds:
-            lead_s = max(0.0, (ep_start - earliest_warn_idx) * window_s)
+            lead_s = max(0.0, (ep_start - earliest_warn_idx + horizon) * window_s)
             lead_times.append(lead_s)
 
     ep_share = caught / len(episodes) if episodes else np.nan
@@ -76,8 +76,22 @@ def main():
     all_df = pd.concat(dfs, ignore_index=True)
     all_df[["fn", "scenario"]] = all_df["run_id"].apply(lambda x: pd.Series(parse_fn_and_scen(str(x))))
 
-    # Compute L per function (90th percentile of y_true)
-    thresholds = all_df.groupby("fn")["y_true"].quantile(0.90).to_dict()
+    # Compute L per function strictly from tuning runs (r1-r2) to avoid test leakage
+    tune_rows = []
+    target_col = f"target_h{args.horizon}"
+    for wp in sorted(Path("data/windows").glob("*_r[12].csv")):
+        fn, _ = parse_fn_and_scen(wp.stem)
+        wdf = pd.read_csv(wp)
+        if target_col in wdf.columns:
+            vals = wdf[target_col].dropna().values
+            for v in vals:
+                tune_rows.append({"fn": fn, "y": float(v)})
+    if tune_rows:
+        thresholds = pd.DataFrame(tune_rows).groupby("fn")["y"].quantile(0.90).to_dict()
+        print("Computed SLO thresholds from tuning runs (r1-r2)")
+    else:
+        thresholds = all_df.groupby("fn")["y_true"].quantile(0.90).to_dict()
+        print("Warning: no tuning window CSVs found; fell back to harness y_true")
     for fn, L in thresholds.items():
         print(f"Using SLO threshold L for {fn} = {L:.2f} ms")
 

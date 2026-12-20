@@ -1,3 +1,1 @@
 Waiting for fn-image pods to scale to zero...
-usage: openloop.py [-h] --url URL --scenario SCENARIO --run-id RUN_ID
-openloop.py: error: unrecognized arguments: --seed 1
